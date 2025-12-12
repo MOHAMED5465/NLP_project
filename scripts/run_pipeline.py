@@ -351,8 +351,12 @@ def parse_arguments():
         choices=['fbfill', 'hybrid'],
         help='Data imputation method'
     )
+    parser.add_argument(
+        '--splitting_method', type=str, default="train_eval_combined",
+        choices=["train_eval_combined", "train_sms_eval_email", "train_eval_email", "train_eval_sms"],
+        help='Splitting method'
+    )
     return parser.parse_args()
-
 
 def main():
     """Main entry point."""

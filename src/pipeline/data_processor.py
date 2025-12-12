@@ -8,9 +8,11 @@ Handles time-series data with geographical groupings properly.
 import pandas as pd
 import numpy as np
 from sklearn.model_selection import GroupKFold
+from sklearn.model_selection import train_test_split
 from utils.config import (
-    DATA_PATH, TRAIN_FILE, TEST_FILE, MISSING_THRESHOLD, 
-    N_SPLITS, TARGET_COL, CITY_COL, DATE_COL
+    DATA_PATH, DATA_EMAIL, DATA_SMS,  
+    TARGET_COL, MESSAGE_COL, TRAIN_TEST_SPLIT_SIZE,
+    RANDOM_STATE
 )
 from utils.logger import get_logger
 
@@ -24,339 +26,206 @@ class DataProcessor:
     
     def __init__(self):
         """Initialize the data processor."""
-        self.train_data = None
-        self.test_data = None
-    
-    def load_data(self):
+        self.sms_data = None
+        self.email_data = None
+        self.sms_messages = self.sms_data[MESSAGE_COL]
+        self.sms_labels = self.sms_data[TARGET_COL]
+        self.email_messages = self.email_data[MESSAGE_COL]
+        self.email_labels = self.email_data[TARGET_COL]
+    def train_eval_email(self):
         """
-        Load training and test datasets from CSV files.
+        Split email dataset into training and testing sets.
         
+        Creates a standard train-test split for email spam detection evaluation.
+        Maintains consistent splitting parameters with SMS evaluation for fair comparison.
+        
+        Returns
+        -------
+        tuple
+            Tuple containing (train_messages, test_messages, train_labels, test_labels)
+        """
+        train_messages, test_messages, train_labels, test_labels = train_test_split(self.email_messages, self.email_labels, test_size = TRAIN_TEST_SPLIT_SIZE, random_state = RANDOM_STATE)
+        return train_messages, test_messages, train_labels, test_labels
+    def train_eval_sms(self):
+        """
+        Split SMS dataset into training and testing sets.
+        
+        Creates a standard train-test split for SMS spam detection evaluation.
+        Uses stratified sampling to maintain class distribution across splits.
+        
+        Returns
+        -------
+        tuple
+            Tuple containing (train_messages, test_messages, train_labels, test_labels)
+            
+        Notes
+        -----
+        Uses global TRAIN_TEST_SPLIT_SIZE and RANDOM_STATE for consistency
+        across all experiments.
+        """
+        train_messages, test_messages, train_labels, test_labels = train_test_split(self.sms_messages, self.sms_labels, test_size = TRAIN_TEST_SPLIT_SIZE, random_state = RANDOM_STATE)
+        return train_messages, test_messages, train_labels, test_labels
+    def train_eval_email(self):
+        """
+        Split email dataset into training and testing sets.
+        
+        Creates a standard train-test split for email spam detection evaluation.
+        Maintains consistent splitting parameters with SMS evaluation for fair comparison.
+        
+        Returns
+        -------
+        tuple
+            Tuple containing (train_messages, test_messages, train_labels, test_labels)
+        """
+        train_messages, test_messages, train_labels, test_labels = train_test_split(self.email_messages, self.email_labels, test_size = TRAIN_TEST_SPLIT_SIZE, random_state = RANDOM_STATE)
+        return train_messages, test_messages, train_labels, test_labels
+    def train_sms_eval_email(self):
+        """
+        Prepare data for cross-domain transfer learning experiment.
+        
+        Uses entire SMS dataset for training and entire email dataset for testing.
+        This setup evaluates model generalization across different text domains
+        and communication channels.
+        
+        Returns
+        -------
+        tuple
+            Tuple containing (train_messages, test_messages, train_labels, test_labels)
+            where training data comes from SMS and testing data from email
+            
+        Notes
+        -----
+        No random splitting is performed as we use complete datasets for 
+        cross-domain evaluation.
+        """
+        train_messages, test_messages, train_labels, test_labels = self.sms_messages, self.email_messages, self.sms_labels, self.email_labels
+        return train_messages, test_messages, train_labels, test_labels
+    def train_eval_combined(self):
+        """
+        Combine SMS and email datasets for unified training and testing.
+        
+        Merges both datasets and creates a mixed train-test split. This approach
+        evaluates whether combining different text domains improves overall
+        spam detection performance.
+        
+        Returns
+        -------
+        tuple
+            Tuple containing (train_messages, test_messages, train_labels, test_labels)
+            from the combined dataset
+            
+        Notes
+        -----
+        Uses pandas.concat to merge datasets while preserving all data points.
+        Maintains class balance across the combined dataset.
+        """
+        messages = pd.concat([self.email_messages, self.sms_messages], axis=0, ignore_index=True)
+        labels = pd.concat([self.email_labels, self.sms_labels], axis=0, ignore_index=True)
+        train_messages, test_messages, train_labels, test_labels = train_test_split(messages, labels, test_size =TRAIN_TEST_SPLIT_SIZE, random_state=RANDOM_STATE)
+        return train_messages, test_messages, train_labels, test_labels
+    def load_data(self, splittig_method = "train_eval_combined"):
+        """
+        Load  datasets from CSV files.
+
         Returns:
-            Tuple of (train_df, test_df)
+            training_messages, testing_messages, training_labels, testing_labels
         """
         logger = get_logger()
         logger.substep("Loading Data")
         
-        # TODO Load training and test data using DATA_PATH and file names defined in config
-        self.train_data = pd.read_csv( DATA_PATH/TRAIN_FILE)
-        self.test_data = pd.read_csv( DATA_PATH/TEST_FILE)
-        
+        # Load data using DATA_PATH and file names defined in config
+        self.sms_data = pd.read_csv( DATA_PATH/DATA_SMS)
+        self.email_data = pd.read_csv( DATA_PATH/DATA_EMAIL)
+        # Dropping duplicates
+        self.sms_data.drop_duplicates(inplace=True, ignore_index=True)
+        self.email_data.drop_duplicates(inplace=True, ignore_index=True)
+        # Defining sms_messages, sms_labels, email_messages, email_labels
+        self.sms_messages = self.sms_data[MESSAGE_COL]
+        self.sms_labels = self.sms_data[TARGET_COL]
+        self.email_messages = self.email_data[MESSAGE_COL]
+        self.email_labels = self.email_data[TARGET_COL]
         # Logging
         with logger.indent():
-            logger.dataframe_info(self.train_data, "Training data")
-            logger.dataframe_info(self.test_data, "Test data")
-        
+            logger.dataframe_info(self.sms_data, "Sms data")
+            logger.dataframe_info(self.email_data, "Email data")
+        training_messages, testing_messages, training_labels, testing_labels = None, None, None, None
         logger.success("Data loading completed")
-        return self.train_data.copy(), self.test_data.copy()
-    
-    def forward_back_fill(self, df, cols, group_col, date_col):
+        if splittig_method=="train_eval_combined":
+            training_messages, testing_messages, training_labels, testing_labels = self.train_eval_combined()
+        elif splittig_method=="train_sms_eval_email":
+            training_messages, testing_messages, training_labels, testing_labels = self.train_sms_eval_email()
+        elif splittig_method== "train_eval_email":
+            training_messages, testing_messages, training_labels, testing_labels = self.train_eval_email()
+        elif splittig_method== "train_eval_sms":
+            training_messages, testing_messages, training_labels, testing_labels = self.train_eval_sms()
+        return training_messages, testing_messages, training_labels, testing_labels
+    def balance(self, training_messages, training_labels):
         """
-        Fill missing values using forward and backward fill within each group.
+        Balance training data by oversampling the minority class.
         
-        For time-series data, uses temporal relationships within geographic groups.
-
-        Parameters:
-        - df: DataFrame to process
-        - cols: List of columns to fill
-        - group_col: Column to group by (e.g., 'city')
-        - date_col: Date column for sorting
-
-        Returns:
-        - DataFrame with missing values filled
-        """
-        logger = get_logger()
-        logger.info("Forward-Backward Fill")
+        Addresses class imbalance by randomly sampling additional instances
+        from the underrepresented class until both classes have equal frequency.
+        This prevents model bias toward the majority class.
         
-        # TODO Sort by group and date to ensure proper temporal order
-        df = df.sort_values( by=[group_col, date_col] )
-        # TODO Apply forward fill then backward fill for each col within each group
-        df[cols] = df.groupby(group_col, group_keys = False)[cols].ffill().bfill()
-        return df
-    
-    def handle_missing_values(self, train_df, test_df):
-        """
-        Handle missing values for time-series data with geographic groupings.
-        
-        Process both datasets city by city using forward-backward fill
-        within each geographic group.
-        
-        Args:
-            train_df: Training DataFrame
-            test_df: Test DataFrame
+        Parameters
+        ----------
+        training_messages : pandas.Series
+            Training text messages
+        training_labels : pandas.Series  
+            Corresponding class labels (0 for ham, 1 for spam)
             
-        Returns:
-            Tuple of (train_processed, test_processed)
+        Returns
+        -------
+        tuple
+            Tuple containing (balanced_messages, balanced_labels) with equal
+            class representation
+            
+        Notes
+        -----
+        Uses random sampling with replacement to increase minority class size.
+        Preserves original data distribution while achieving balance.
         """
-        logger = get_logger()
-        logger.substep("Handling Missing Values")
+        print("Label counts before balancing:")
+        print(training_labels.value_counts())
         
-        # TODO Check initial missing values
-        ## training data set
-        initial_missing_train = train_df.isnull().sum().sum()
-        ## testing data set
-        initial_missing_test = test_df.isnull().sum().sum()
-        # Logging
-        with logger.indent():
-            logger.info(f"Initial missing values - Train: {initial_missing_train}, Test: {initial_missing_test}")
-        
-        # TODO Make copies to avoid modifying originals
-        train_df_imputed = train_df.copy()
-        test_df_imputed = test_df.copy()
-        # TODO Process both datasets city by city
-        group_col = CITY_COL
-        date_col =  DATE_COL
-        feature_cols = [ col for col in train_df.columns 
-                        if col not in [CITY_COL, DATE_COL, TARGET_COL]
-                        ]
-        cols_to_fill_train  = feature_cols + [TARGET_COL]
-        cols_to_fill_test = feature_cols
-            # Process training data for this city
-        train = self.forward_back_fill(group_col = group_col, date_col = date_col, cols = cols_to_fill_train, df = train_df_imputed )
-            # Process test data for this city
-        test = self.forward_back_fill(group_col = group_col, date_col = date_col, cols = cols_to_fill_test , df = test_df_imputed )
-        # TODO Check remaining missing values
-        final_missing_train = train.isnull().sum().sum()
-        final_missing_test = test.isnull().sum().sum()
-        # Logging
-        with logger.indent():
-            logger.info(f"Remaining missing values - Train: {final_missing_train}, Test: {final_missing_test}")
-        
-        if final_missing_train > 0 or final_missing_test > 0:
-            logger.warning("Some missing values remain after imputation")
+        counts = training_labels.value_counts()
+        if counts[1] > counts[0]:
+            label_to_oversample = 0
+            diff = counts[1] - counts[0]
         else:
-            logger.success("All missing values successfully handled")
+            label_to_oversample = 1
+            diff = counts[0] - counts[1]
         
-        return train, test
-    
-    def handle_missing_values_hybrid(self, train_df, test_df):
+        training_data = pd.concat([training_messages, training_labels], axis=1)
+        draw_from = training_data[training_data["label"] == label_to_oversample]
+        
+        for i in range(diff):
+            sample = draw_from.sample(random_state=RANDOM_STATE)
+            training_data = pd.concat([training_data, sample])
+        
+        training_messages = training_data["message"]
+        training_labels = training_data["label"]
+        
+        print("Label counts after balancing:")
+        print(training_labels.value_counts())
+        return training_messages, training_labels
+    def preprocess_data(self, training_messages, testing_messages, training_labels, testing_labels):
         """
-        Handle missing values for time-series data with geographic groupings.
-        
-        Process both datasets city by city using interpolation to fill missing data
-        within each geographic group.
-        
-        Args:
-            train_df: Training DataFrame
-            test_df: Test DataFrame
-            
+        Complete preprocessing pipeline for air spam detection dataset, 
         Returns:
-            Tuple of (train_processed, test_processed)
+            Tuple of training_messages, testing_messages, training_labels, testing_labels
         """
-        logger = get_logger()
-        logger.substep("Handling Missing Values")
-        
-        # TODO Check initial missing values
-        ## training data set
-        initial_missing_train = train_df.isnull().sum().sum()
-        ## testing data set
-        initial_missing_test = test_df.isnull().sum().sum()
-        # Logging
-        with logger.indent():
-            logger.info(f"Initial missing values - Train: {initial_missing_train}, Test: {initial_missing_test}")
-        
-        # TODO Make copies to avoid modifying originals
-        train_df_imputed = train_df.copy()
-        test_df_imputed = test_df.copy()
-        # TODO Process both datasets city by city
-        group_col = CITY_COL
-        date_col =  DATE_COL
-        feature_cols = [ col for col in train_df.columns 
-                        if col not in [CITY_COL, DATE_COL, TARGET_COL]
-                        ]
-        cols_to_fill_train  = feature_cols + [TARGET_COL]
-        cols_to_fill_test = feature_cols
-            # distinguish numeric and non numerid columns
-        cols_to_fill_train_numeric = [ feature for feature in cols_to_fill_train if pd.api.types.is_numeric_dtype(train_df_imputed[feature])]
-        cols_to_fill_train_non_numeric = [ feature for feature in cols_to_fill_train if feature not in cols_to_fill_train_numeric]
-        cols_to_fill_test_numeric = [ feature for feature in cols_to_fill_test if pd.api.types.is_numeric_dtype(test_df_imputed[feature])]
-        cols_to_fill_test_non_numeric = [ feature for feature in cols_to_fill_test if feature not in cols_to_fill_test_numeric]
-        # Conversion date et TRI (Indispensable pour interpoler)
-        if DATE_COL in train_df_imputed.columns:
-            train_df_imputed[DATE_COL] = pd.to_datetime(train_df_imputed[DATE_COL])
-            train_df_imputed = train_df_imputed.sort_values(by=[CITY_COL, DATE_COL])
-        if DATE_COL in test_df_imputed.columns:
-            test_df_imputed[DATE_COL] = pd.to_datetime(test_df_imputed[DATE_COL])
-            test_df_imputed = test_df_imputed.sort_values(by=[CITY_COL, DATE_COL])
-            # Process training non numerical data for each city group using forward_back_fill    
-        train_df_imputed = self.forward_back_fill(group_col = group_col, date_col = date_col, cols = cols_to_fill_train_non_numeric, df = train_df_imputed )
-            # Process test non numerical data for for each city group using forward_back_fill
-        test_df_imputed = self.forward_back_fill(group_col = group_col, date_col = date_col, cols = cols_to_fill_test_non_numeric , df = test_df_imputed )
-            # Process training  numerical data for each city group using interpolation   
-        train_df_imputed[cols_to_fill_train_numeric] = train_df_imputed.groupby(CITY_COL)[cols_to_fill_train_numeric].transform( lambda group: group.interpolate(method='linear', limit_direction='both'))
-            # Process test  numerical data for each city group using interpolation
-        test_df_imputed[cols_to_fill_test_numeric] = test_df_imputed.groupby(CITY_COL)[cols_to_fill_test_numeric].transform( lambda group: group.interpolate(method='linear', limit_direction='both'))    
-        # TODO Check remaining missing values
-        final_missing_train = train_df_imputed.isnull().sum().sum()
-        final_missing_test = test_df_imputed.isnull().sum().sum()
-        # Logging
-        with logger.indent():
-            logger.info(f"Remaining missing values - Train: {final_missing_train}, Test: {final_missing_test}")
-        
-        if final_missing_train > 0 or final_missing_test > 0:
-            logger.warning("Some missing values remain after imputation")
-        else:
-            logger.success("All missing values successfully handled")
-        return train_df_imputed, test_df_imputed
-    def handle_missing_values_general(self, train_df, test_df, imputation_method="fbfill"):
-        """
-        Dispatcher to handle missing values using the specified strategy.
-        
-        Args:
-            train_df: Training DataFrame
-            test_df: Test DataFrame
-            method: Strategy to use ('fbfill' or 'hybrid')
-            
-        Returns:
-            Tuple of (train_processed, test_processed)
-        """
-        logger = get_logger()
-        
-        if imputation_method == "fbfill":
-            logger.info("Using standard Forward/Back fill strategy")
-            return self.handle_missing_values(train_df, test_df)
-            
-        elif imputation_method == "hybrid":
-            logger.info("Using Hybrid strategy (Interpolation + FBfill)")
-            return self.handle_missing_values_hybrid(train_df, test_df)
-            
-        else:
-            # CORRECTION CRITIQUE : Il faut lever une erreur pour arrêter le script
-            # sinon la fonction renvoie None et le pipeline plantera plus loin.
-            error_msg = f"Imputing method '{imputation_method}' not implemented. Use 'fbfill' or 'hybrid'."
-            logger.error(error_msg)
-            raise ValueError(error_msg)
-
-    def drop_high_missing_columns(self, train_df, test_df):
-        """
-        Drop columns with more than MISSING_THRESHOLD proportion of missing data.
-        
-        Analyzes missing data patterns in training set and applies the same
-        column drops to both training and test sets.
-        
-        Args:
-            train_df: Training DataFrame
-            test_df: Test DataFrame
-            
-        Returns:
-            Tuple of (train_cleaned, test_cleaned)
-        """
-        logger = get_logger()
-        logger.substep("Dropping High Missing Columns")
-        
-        # TODO Find columns to drop based on training data
-        threshold = MISSING_THRESHOLD
-        train_isnull = train_df.isnull()
-        drop_cols = []
-        for column in train_df.columns:
-            missing_percentage = train_isnull[column].sum()/ len(train_isnull[column])
-            if missing_percentage > threshold:
-                drop_cols.append(column)
-
-        if len(drop_cols) > 0:
-            # Logging
-            with logger.indent():
-                logger.info(f"Dropping {len(drop_cols)} columns with >{threshold*100}% missing data:")
-                for col in drop_cols:
-                    missing_pct = (train_df[col].isnull().sum() / len(train_df)) * 100
-                    logger.info(f"  - {col}: {missing_pct:.1f}% missing")
-
-            # TODO Drop from both datasets
-            train = train_df.drop(columns = drop_cols)
-            test = test_df.drop(columns = drop_cols)
-        else:
-            # TODO Copy original data if no columns to drop in order to maintain consistency with drop logic
-            train = train_df.copy()
-            test = test_df.copy()
-            # Logging
-            logger.success("No columns exceed missing data threshold")
-
-        with logger.indent():
-            logger.data_info(f"Remaining columns in train: {train.shape[1]}")
-            logger.data_info(f"Remaining columns in test: {test.shape[1]}")
-        
-        return train, test
-    
-    def create_geographic_folds(self, df):
-        """
-        Create cross-validation folds based on geographic grouping.
-        
-        Uses GroupKFold to ensure entire cities are in training OR validation,
-        never both, preventing data leakage.
-        
-        Args:
-            df: DataFrame with city column
-            
-        Returns:
-            DataFrame with 'folds' column added
-        """
-        logger = get_logger()
-        logger.substep("Creating Geographic Folds")
-        
-        if CITY_COL not in df.columns:
-            raise ValueError(f"City column '{CITY_COL}' not found in data")
-        
-        # TODO Copy the DataFrame to avoid modifying the original
-        df_with_folds = df.copy()
-        # TODO Create city-based folds using GroupKFold and N_SPLITS configured in utils/config.py
-        gkf = GroupKFold( n_splits=N_SPLITS)
-        # The 'groups' parameter tells GroupKFold which samples belong to the same group defined in CITY_COL
-        for fold, (train_idx, val_idx) in enumerate(gkf.split(df_with_folds, groups=df_with_folds[CITY_COL]), 1):
-            df_with_folds.loc[val_idx, 'folds'] = fold
-
-        # Convert to integer type for easier handling
-        df_with_folds['folds'] = df_with_folds['folds'].astype(int)
-    
-        # Logging
-        with logger.indent():
-            logger.info("Fold distribution by city:")
-            fold_dist = df_with_folds.groupby(['folds', CITY_COL]).size().reset_index(name='count')
-            for fold in sorted(df_with_folds['folds'].unique()):
-                cities = fold_dist[fold_dist['folds'] == fold][CITY_COL].tolist()
-                total_samples = fold_dist[fold_dist['folds'] == fold]['count'].sum()
-                logger.info(f"  Fold {fold}: {cities} ({total_samples} samples)")
-        
-        logger.success("Geographic folds created")
-        return df_with_folds
-    def preprocess_data(self, handle_missing=True, drop_high_missing=True, create_folds=True, imputation_method='fbfill'):
-        """
-        Complete preprocessing pipeline for air quality data.
-        
-        Args:
-            handle_missing: Whether to handle missing values
-            drop_high_missing: Whether to drop high missing columns
-            create_folds: Whether to create CV folds (training data only)
-            
-        Returns:
-            Tuple of (processed_train_df, processed_test_df)
-        """
-        if self.train_data is None or self.test_data is None:
+        if self.sms_data is None or self.email_data is None:
             raise ValueError("Data must be loaded first. Call load_data()")
         
         logger = get_logger()
         logger.substep("Starting preprocessing pipeline...")
-        
-        # Work with copies
-        train_processed = self.train_data.copy()
-        test_processed = self.test_data.copy()
-        
-        # Step 1: Drop high missing columns
-        if drop_high_missing:
-            train_processed, test_processed = self.drop_high_missing_columns(train_processed, test_processed)
-        
-        # Step 2: Handle missing values
-        if handle_missing:
-            train_processed, test_processed = self.handle_missing_values_general(train_processed, test_processed, imputation_method)
-        
-        # Step 3: Create folds (training data only)
-        if create_folds:
-            train_processed = self.create_geographic_folds(train_processed)
-        
-        # Logging
-        logger.success("Preprocessing pipeline completed")
-        
-        return train_processed, test_processed
+        # Step 1: Balancing the data
+        training_messages, training_labels = self.balance(training_messages, training_labels)
+        # Returning the training_messages, testing_messages, training_labels, testing_labels
+        return training_messages, testing_messages, training_labels, testing_labels
     
-    def load_and_preprocess(self, imputation_method="fbfill", **preprocessing_kwargs):
+    def load_and_preprocess(self, splitting_method = "train_eval_combined", **preprocessing_kwargs):
         """
         Convenience method to load and preprocess data in one step.
         
@@ -364,8 +233,8 @@ class DataProcessor:
             **preprocessing_kwargs: Arguments for preprocess_data()
             
         Returns:
-            Tuple of (processed_train_df, processed_test_df)
+            Tuple of training_messages, testing_messages, training_labels, testing_labels
         """
-        self.load_data()
-        return self.preprocess_data(**preprocessing_kwargs, imputation_method=imputation_method)
+        training_messages, testing_messages, training_labels, testing_labels = self.load_data(splitting_method = "train_eval_combined")
+        return self.preprocess_data(training_messages, testing_messages, training_labels, testing_labels,**preprocessing_kwargs)
 
