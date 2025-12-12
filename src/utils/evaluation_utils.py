@@ -1,29 +1,25 @@
 """
-Detailed evaluation utilities for Air Quality ML.
+Detailed evaluation utilities for Spam Detection.
 
 This module contains evaluation functions with visualizations and detailed analysis
-used specifically by the evaluation scripts.
+used specifically for the Spam Detection workshop.
 """
 
 import pandas as pd
 import numpy as np
 import matplotlib.pyplot as plt
 import seaborn as sns
-from sklearn.metrics import mean_squared_error, mean_absolute_error, r2_score
+from sklearn.metrics import confusion_matrix, roc_curve, auc
 
-from .config import WHO_THRESHOLDS, CITY_COL, TARGET_COL
-from .utils import setup_plotting, save_plot, print_results_summary
-
-
-def evaluate_model_detailed(model, X, y, groups=None, model_name="Model"):
+def evaluate_model_detailed(model, X, y, vectorizer=None, model_name="Model"):
     """
-    Perform detailed evaluation with visualizations.
+    Perform detailed evaluation with visualizations for Spam Detection.
     
     Args:
-        model: Trained model
-        X: Feature matrix
-        y: Target variable
-        groups: Grouping variable
+        model: Trained classifier (e.g., LogisticRegression)
+        X: Feature matrix (Vectorized data)
+        y: Target variable (True labels)
+        vectorizer: (Optional) The fitted CountVectorizer to analyze word importance
         model_name: Name for plots and reports
         
     Returns:
@@ -31,164 +27,122 @@ def evaluate_model_detailed(model, X, y, groups=None, model_name="Model"):
     """
     print(f"Detailed evaluation of {model_name}...")
     
-    # Make predictions
+    # 1. Make predictions
     y_pred = model.predict(X)
+    # Get probabilities for ROC curve if supported
+    y_prob = model.predict_proba(X)[:, 1] if hasattr(model, "predict_proba") else None
     
-    # Calculate metrics
-    from pipeline.evaluator import Evaluator
-    evaluator = Evaluator()
-    metrics = evaluator.calculate_metrics(y, y_pred)
-    print_results_summary(metrics)
+    # 2. Calculate metrics (Using the notebook's logic wrapped here)
+    from pipeline import Evaluator
     
-    # Create visualizations
-    _create_evaluation_plots(y, y_pred, groups, model_name)
+    metrics = Evaluator.calculate_metrics(y, y_pred)
     
-    # Air quality specific analysis
-    air_quality_metrics = _analyze_air_quality_performance(y, y_pred)
+    print("-" * 30)
+    print(f"Accuracy : {metrics['accuracy']:.4f}")
+    print(f"Precision: {metrics['precision']:.4f}")
+    print(f"Recall   : {metrics['recall']:.4f}")
+    print("-" * 30)
+    
+    # 3. Create visualizations
+    _create_evaluation_plots(y, y_pred, y_prob, model_name)
+    
+    # 4. Feature Importance Analysis (Specific to NLP/Spam)
+    feature_analysis = {}
+    if vectorizer is not None and hasattr(model, 'coef_'):
+        feature_analysis = _plot_feature_importance(model, vectorizer, top_n=15)
     
     return {
         'metrics': metrics,
-        'air_quality_metrics': air_quality_metrics,
-        'predictions': y_pred
+        'predictions': y_pred,
+        'feature_analysis': feature_analysis
     }
 
 
-def _create_evaluation_plots(y_true, y_pred, groups, model_name):
-    """Create comprehensive evaluation plots."""
+def _create_evaluation_plots(y_true, y_pred, y_prob, model_name):
+    """Create comprehensive evaluation plots for classification."""
     
-    setup_plotting()
-    
-    fig, axes = plt.subplots(2, 2, figsize=(15, 12))
+    # Setup plot grid
+    fig, axes = plt.subplots(1, 2, figsize=(16, 6))
     fig.suptitle(f'{model_name} - Evaluation Results', fontsize=16, fontweight='bold')
     
-    # 1. Actual vs Predicted
-    ax1 = axes[0, 0]
-    ax1.scatter(y_true, y_pred, alpha=0.6, s=30)
-    min_val, max_val = min(y_true.min(), y_pred.min()), max(y_true.max(), y_pred.max())
-    ax1.plot([min_val, max_val], [min_val, max_val], 'r--', lw=2)
-    ax1.set_xlabel('Actual PM2.5 (µg/m³)')
-    ax1.set_ylabel('Predicted PM2.5 (µg/m³)')
-    ax1.set_title('Actual vs Predicted Values')
-    ax1.grid(True, alpha=0.3)
+    # --- Plot 1: Confusion Matrix ---
+    ax1 = axes[0]
+    cm = confusion_matrix(y_true, y_pred)
     
-    # Add R² to plot
-    r2 = r2_score(y_true, y_pred)
-    ax1.text(0.05, 0.95, f'R² = {r2:.3f}', transform=ax1.transAxes,
-            bbox=dict(boxstyle='round', facecolor='white', alpha=0.8))
+    # Create labels
+    group_names = ['True Neg (Ham)', 'False Pos', 'False Neg', 'True Pos (Spam)']
+    group_counts = ['{0:0.0f}'.format(value) for value in cm.flatten()]
+    group_percentages = ['{0:.2%}'.format(value) for value in cm.flatten()/np.sum(cm)]
     
-    # 2. Residuals plot
-    ax2 = axes[0, 1]
-    residuals = y_pred - y_true
-    ax2.scatter(y_pred, residuals, alpha=0.6, s=30)
-    ax2.axhline(y=0, color='r', linestyle='--', linewidth=2)
-    ax2.set_xlabel('Predicted PM2.5 (µg/m³)')
-    ax2.set_ylabel('Residuals (µg/m³)')
-    ax2.set_title('Residuals Plot')
-    ax2.grid(True, alpha=0.3)
+    labels = [f'{v1}\n{v2}\n{v3}' for v1, v2, v3 in zip(group_names, group_counts, group_percentages)]
+    labels = np.asarray(labels).reshape(2,2)
     
-    # 3. Distribution comparison
-    ax3 = axes[1, 0]
-    ax3.hist(y_true, bins=30, alpha=0.7, label='Actual', density=True)
-    ax3.hist(y_pred, bins=30, alpha=0.7, label='Predicted', density=True)
-    ax3.set_xlabel('PM2.5 (µg/m³)')
-    ax3.set_ylabel('Density')
-    ax3.set_title('Distribution Comparison')
-    ax3.legend()
-    ax3.grid(True, alpha=0.3)
+    sns.heatmap(cm, annot=labels, fmt='', cmap='Blues', ax=ax1, cbar=False)
+    ax1.set_xlabel('Predicted Label')
+    ax1.set_ylabel('True Label')
+    ax1.set_title('Confusion Matrix')
     
-    # 4. Performance by group (if available)
-    ax4 = axes[1, 1]
-    if groups is not None:
-        _plot_performance_by_group(ax4, y_true, y_pred, groups)
+    # --- Plot 2: ROC Curve (if probabilities available) ---
+    ax2 = axes[1]
+    if y_prob is not None:
+        fpr, tpr, _ = roc_curve(y_true, y_prob)
+        roc_auc = auc(fpr, tpr)
+        
+        ax2.plot(fpr, tpr, color='darkorange', lw=2, label=f'ROC curve (area = {roc_auc:.2f})')
+        ax2.plot([0, 1], [0, 1], color='navy', lw=2, linestyle='--')
+        ax2.set_xlim([0.0, 1.0])
+        ax2.set_ylim([0.0, 1.05])
+        ax2.set_xlabel('False Positive Rate')
+        ax2.set_ylabel('True Positive Rate')
+        ax2.set_title('Receiver Operating Characteristic (ROC)')
+        ax2.legend(loc="lower right")
     else:
-        ax4.text(0.5, 0.5, 'No grouping variable provided',
-                ha='center', va='center', transform=ax4.transAxes)
-        ax4.set_title('Performance by Group')
-    
+        ax2.text(0.5, 0.5, 'Probabilities not available\nfor ROC Curve', 
+                 ha='center', va='center')
+        ax2.axis('off')
+
     plt.tight_layout()
-    save_plot(f'{model_name.lower()}_evaluation.png')
     plt.show()
 
 
-def _plot_performance_by_group(ax, y_true, y_pred, groups):
-    """Plot RMSE performance by group (e.g., city)."""
+def _plot_feature_importance(model, vectorizer, top_n=1000):
+    """
+    Analyze and plot the most important words for Spam detection.
+    (Equivalent to "Air Quality specific analysis" but for NLP)
+    """
+    feature_names = vectorizer.get_feature_names_out()
+    coefs = model.coef_[0]
     
-    group_rmse = []
-    group_names = []
+    # Sort coefficients
+    top_positive_indices = np.argsort(coefs)[-top_n:] # Strongest Spam indicators
+    top_negative_indices = np.argsort(coefs)[:top_n]  # Strongest Ham indicators
     
-    for group in groups.unique():
-        mask = groups == group
-        if mask.sum() > 0:
-            group_y_true = y_true[mask]
-            group_y_pred = y_pred[mask]
-            rmse = np.sqrt(mean_squared_error(group_y_true, group_y_pred))
-            group_rmse.append(rmse)
-            group_names.append(str(group))
+    top_spam_words = [(feature_names[i], coefs[i]) for i in top_positive_indices]
+    top_ham_words = [(feature_names[i], coefs[i]) for i in top_negative_indices]
     
-    bars = ax.bar(range(len(group_names)), group_rmse)
-    ax.set_xlabel('Group')
-    ax.set_ylabel('RMSE (µg/m³)')
-    ax.set_title('RMSE by Group')
-    ax.set_xticks(range(len(group_names)))
-    ax.set_xticklabels(group_names, rotation=45)
-    ax.grid(True, alpha=0.3)
+    # Visualization
+    fig, axes = plt.subplots(1, 2, figsize=(16, 6))
     
-    # Add value labels on bars
-    for bar, rmse in zip(bars, group_rmse):
-        height = bar.get_height()
-        ax.text(bar.get_x() + bar.get_width()/2., height + 0.01,
-               f'{rmse:.2f}', ha='center', va='bottom')
-
-
-def _analyze_air_quality_performance(y_true, y_pred):
-    """Analyze performance according to WHO air quality guidelines."""
+    # Plot Spam Words
+    spam_words, spam_scores = zip(*top_spam_words)
+    axes[1].barh(range(top_n), spam_scores, align='center', color='salmon')
+    axes[1].set_yticks(range(top_n))
+    axes[1].set_yticklabels(spam_words)
+    axes[1].set_title(f"Top {top_n} Words Indicating SPAM")
+    axes[1].set_xlabel("Coefficient Strength")
     
-    def categorize_pm25(values):
-        """Categorize PM2.5 values according to WHO guidelines."""
-        categories = np.zeros_like(values, dtype=int)
-        categories[values <= WHO_THRESHOLDS['good']] = 0
-        categories[(values > WHO_THRESHOLDS['good']) & 
-                  (values <= WHO_THRESHOLDS['moderate'])] = 1
-        categories[(values > WHO_THRESHOLDS['moderate']) & 
-                  (values <= WHO_THRESHOLDS['unhealthy'])] = 2
-        categories[values > WHO_THRESHOLDS['unhealthy']] = 3
-        return categories
+    # Plot Ham Words
+    ham_words, ham_scores = zip(*top_ham_words)
+    axes[0].barh(range(top_n), ham_scores, align='center', color='lightgreen')
+    axes[0].set_yticks(range(top_n))
+    axes[0].set_yticklabels(ham_words)
+    axes[0].set_title(f"Top {top_n} Words Indicating HAM (Safe)")
+    axes[0].set_xlabel("Coefficient Strength") # Negative values
     
-    # Categorize predictions
-    true_categories = categorize_pm25(y_true)
-    pred_categories = categorize_pm25(y_pred)
-    
-    # Calculate category accuracy
-    category_accuracy = np.mean(true_categories == pred_categories)
-    
-    # Performance in different ranges
-    range_performance = {}
-    ranges = [
-        ("Good (0-12)", 0, WHO_THRESHOLDS['good']),
-        ("Moderate (12-35)", WHO_THRESHOLDS['good'], WHO_THRESHOLDS['moderate']),
-        ("Unhealthy (35-55)", WHO_THRESHOLDS['moderate'], WHO_THRESHOLDS['unhealthy']),
-        ("Very Unhealthy (55+)", WHO_THRESHOLDS['unhealthy'], float('inf'))
-    ]
-    
-    for range_name, min_val, max_val in ranges:
-        if max_val == float('inf'):
-            mask = y_true >= min_val
-        else:
-            mask = (y_true >= min_val) & (y_true < max_val)
-        
-        if mask.sum() > 0:
-            range_rmse = np.sqrt(mean_squared_error(y_true[mask], y_pred[mask]))
-            range_mae = mean_absolute_error(y_true[mask], y_pred[mask])
-            range_bias = np.mean(y_pred[mask] - y_true[mask])
-            
-            range_performance[range_name] = {
-                'rmse': range_rmse,
-                'mae': range_mae,
-                'bias': range_bias,
-                'n_samples': mask.sum()
-            }
+    plt.tight_layout()
+    plt.show()
     
     return {
-        'category_accuracy': category_accuracy,
-        'range_performance': range_performance
+        'top_spam': top_spam_words,
+        'top_ham': top_ham_words
     }

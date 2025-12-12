@@ -160,7 +160,7 @@ if CRYPTOGRAPHY_LIB_AVAILABLE:
 
 
 class TestRunner:
-    """Professional test runner for the Air Quality ML Pipeline with crypto support."""
+    """Professional test runner for the Spam Detection ML Pipeline with crypto support."""
     
     def __init__(self, verbose=False, generate_proof=True):
         """
@@ -392,9 +392,9 @@ class TestRunner:
             if module_name == "data_processor":
                 from tests.test_data_processor import run_dataprocessor_tests
                 return run_dataprocessor_tests()
-            elif module_name == "feature_engineer":
-                from tests.test_feature_engineer import run_feature_engineer_tests
-                return run_feature_engineer_tests()
+            elif module_name == "text_preprocessor":
+                from tests.test_text_preprocessor import run_text_preprocessor_tests
+                return run_text_preprocessor_tests()
             elif module_name == "model_trainer":
                 from tests.test_model_trainer import run_model_trainer_tests
                 return run_model_trainer_tests()
@@ -521,7 +521,7 @@ class TestRunner:
         try:
             # Test basic imports
             from pipeline import DataProcessor
-            from utils.config import TARGET_COL, CITY_COL
+            from utils.config import MESSAGE_COL, TARGET_COL
             
             # Test basic instantiation
             processor = DataProcessor()
@@ -678,7 +678,7 @@ class TestRunner:
 def main():
     """Main entry point for the test runner."""
     parser = argparse.ArgumentParser(
-        description="Run technical validation tests for Air Quality ML Pipeline",
+        description="Run technical validation tests for Spam Detection ML Pipeline",
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog="""
 Examples:
@@ -724,7 +724,7 @@ Examples:
     runner.start_time = time.time()
     
     # Print header
-    runner.print_header("Air Quality ML Pipeline - Test Runner with Crypto Verification")
+    runner.print_header("Spam Detection ML Pipeline - Test Runner with Crypto Verification")
     
     # Check setup
     if not runner.check_dependencies() or not runner.check_project_structure():

@@ -1,7 +1,7 @@
 """
 Feature engineering module for Spam Detection ML Pipeline.
 
-This module handles text preprocessing and vectorization (Part 4 of Notebook).
+This module handles text preprocessing and vectorization.
 """
 
 import pandas as pd
@@ -90,6 +90,15 @@ class FeatureEngineer:
                 stop_words="english"
             )
             
+            # Log parameters to MLflow
+            if mlflow.active_run():
+                mlflow.log_params({
+                    "vectorizer": "CountVectorizer",
+                    "max_features": NB_FEATURES,
+                    "token_pattern": TOKEN_REGEX,
+                    "stop_words": "english"
+                })
+
             # 3. Fit and Transform (Part 4.2)
             logger.substep(f"Vectorizing text (Max Features: {NB_FEATURES})...")
             
