@@ -95,7 +95,7 @@ def run_pipeline(args):
         #  Feature Engineering
         logger.step("Feature Extraction", 2)
         with logger.timer("Feature engineering"):
-            train_features, test_features = engineer.extract_features(training_messages, testing_messages,args.n_features)
+            train_features, test_features = engineer.extract_features(training_messages, testing_messages,args.n_features,args.token_pattern)
         with logger.indent():
             logger.data_info("Original features: 1 (Raw Text)")
             logger.feature_info(f"Features after engineering: {train_features.shape[1]}")
@@ -225,6 +225,10 @@ def parse_arguments():
         '--splitting_method', type=str, default="train_eval_combined",
         choices=["train_eval_combined", "train_sms_eval_email", "train_eval_email", "train_eval_sms"],
         help='Splitting method'
+    )
+    parser.add_argument(
+        '--token_pattern', type=str, default=TOKEN_REGEX,
+        help='Tokenisation pattern'
     )
 
     return parser.parse_args()
