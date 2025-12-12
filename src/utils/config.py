@@ -20,34 +20,23 @@ DATA_PATH = PROJECT_ROOT / "data"
 # =============================================================================
 
 # File names
-TRAIN_FILE = "train.csv"
-TEST_FILE = "test.csv"
+DATA_EMAIL  = "email_spam.csv"
+DATA_SMS = "sms_email.csv"
 
 # Column names
-ID_COL = "id"
-TARGET_COL = "pm2_5"
-DATE_COL = "date"
-CITY_COL = "city"
-COUNTRY_COL = "country"
-LATITUDE_COL = "site_latitude"
-LONGITUDE_COL = "site_longitude"
-
+MESSAGE_COL = "message"
+TARGET_COL = "label"
+# Test size
+TRAIN_TEST_SPLIT_SIZE = 0.2
 # =============================================================================
 # PREPROCESSING CONFIGURATION
 # =============================================================================
-
-# Missing data threshold (drop columns with more than X% missing)
-MISSING_THRESHOLD = 0.5
-
-# Cross-validation splits
-N_SPLITS = 4
-
+TOKEN_REGEX = "([A-Za-z0-9][A-Za-z0-9]+)"
 # =============================================================================
 # FEATURE ENGINEERING CONFIGURATION
 # =============================================================================
-
-# Temporal features to extract
-TEMPORAL_FEATURES = ["year", "month", "day", "quarter", "week", "dayofweek"]
+# Number of features
+NB_FEATURES = 5000
 
 # Number of features to select
 N_FEATURES_SELECTKBEST = 15
@@ -56,39 +45,16 @@ N_FEATURES_RFE = 15
 # =============================================================================
 # MODEL CONFIGURATION
 # =============================================================================
-
+# Number of iterations
+NB_ITERATIONS = 5000
 
 # TODO Add XGBoost and LightGBM support (Workshop 3)
 # Available model types
-MODEL_TYPES = ["linear", "xgboost", "lightgbm", "catboost"]
+MODEL_TYPES = ["logistic_regression"]
 
-# Default hyperparameter grids for optimization
-DEFAULT_PARAM_GRIDS = {
-    "xgboost": {
-        'n_estimators': [100, 200],
-        'max_depth': [3, 5, 7],
-        'learning_rate': [0.01, 0.1, 0.2],
-        'subsample': [0.8, 1.0],
-        'colsample_bytree': [0.8, 1.0]
-    },
-    "lightgbm": {
-        'n_estimators': [100, 200],
-        'max_depth': [3, 5, 7],
-        'learning_rate': [0.01, 0.1, 0.2],
-        'subsample': [0.8, 1.0],
-        'colsample_bytree': [0.8, 1.0]
-    },
-    "catboost": {
-                'depth': [4, 6, 8],              # Profondeur de l'arbre
-                'learning_rate': [0.01, 0.05, 0.1], # Vitesse d'apprentissage
-                'iterations': [100, 200],       # Nombre d'arbres
-                'l2_leaf_reg': [1, 3, 5]         # Régularisation (évite l'overfitting)
-            }
-}
-# TODO_END
 
 # Random state for reproducibility
-RANDOM_STATE = 42
+RANDOM_STATE = 3
 
 
 # =============================================================================
@@ -96,7 +62,7 @@ RANDOM_STATE = 42
 # =============================================================================
 
 # TODO Add MLflow tracking configuration (Workshop 4)
-MLFLOW_EXPERIMENT_NAME = "air_quality_ml"
+MLFLOW_EXPERIMENT_NAME = "nlp_ml"
 MLFLOW_TRACKING_URI = "./mlruns"
 # TODO_END
 
@@ -106,7 +72,7 @@ MLFLOW_TRACKING_URI = "./mlruns"
 
 
 # Metrics to calculate
-METRICS = ["rmse", "mae", "r2", "mape"]
+METRICS = ["acc", "prec", "rec", "f1"]
 
 def get_data_file_path(filename):
     """Get full path to a data file."""

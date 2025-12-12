@@ -36,17 +36,17 @@ def print_results_summary(results_dict):
 
 def validate_data_files():
     """Check if required data files exist."""
-    from .config import DATA_PATH, TRAIN_FILE, TEST_FILE
+    from .config import DATA_PATH, DATA_EMAIL, DATA_SMS
     
     logger = get_logger()
-    train_path = DATA_PATH / TRAIN_FILE
-    test_path = DATA_PATH / TEST_FILE
+    email_path = DATA_PATH / DATA_EMAIL
+    sms_path = DATA_PATH / DATA_SMS
     
-    if not train_path.exists():
-        raise FileNotFoundError(f"Training file not found: {train_path}")
+    if not email_path.exists():
+        raise FileNotFoundError(f"Email data not found: {email_path}")
     
-    if not test_path.exists():
-        raise FileNotFoundError(f"Test file not found: {test_path}")
+    if not sms_path.exists():
+        raise FileNotFoundError(f"Sms data not found: {sms_path}")
     
     logger.success("Data files found")
     return True
