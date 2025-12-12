@@ -1,0 +1,14 @@
+artifact_uri: /home/mohamed/spam_detection/nlp_project/mlruns/256318613807826850/dc67086a9788461889ec6357598b56ff/artifacts
+end_time: 1765578569427
+entry_point_name: ''
+experiment_id: '256318613807826850'
+lifecycle_stage: active
+run_id: dc67086a9788461889ec6357598b56ff
+run_name: logistic_regression
+source_name: ''
+source_type: 4
+source_version: ''
+start_time: 1765578490238
+status: 3
+tags: []
+user_id: mohamed

@@ -1,0 +1,10 @@
+artifact_location: /home/mohamed/spam_detection/nlp_project/mlruns/256318613807826850/models/m-ff776ed175c14d1fa82a6f0d0ce2bdc6/artifacts
+creation_timestamp: 1765578979576
+experiment_id: '256318613807826850'
+last_updated_timestamp: 1765578982738
+model_id: m-ff776ed175c14d1fa82a6f0d0ce2bdc6
+model_type: null
+name: final_models
+source_run_id: d45edc406fa943f2808b407d9fc81def
+status: 2
+status_message: null

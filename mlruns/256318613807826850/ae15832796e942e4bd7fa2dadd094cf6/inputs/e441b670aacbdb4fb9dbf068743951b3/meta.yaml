@@ -1,0 +1,6 @@
+destination_id: 47976e9683b7e55bc80ca8f0f7ec98c2
+destination_type: RUN
+source_id: 47976e9683b7e55bc80ca8f0f7ec98c2
+source_type: DATASET
+tags:
+  mlflow.data.context: training

@@ -1,0 +1,7 @@
+digest: f6443a31
+name: training_messages
+profile: '{"num_rows": 8781, "num_elements": 8781}'
+schema: '{"mlflow_colspec": [{"type": "string", "name": "message", "required": true}]}'
+source: '{"tags": {"mlflow.user": "mohamed", "mlflow.source.name": "scripts/run_pipeline.py",
+  "mlflow.source.type": "LOCAL", "mlflow.source.git.commit": "701cc65abbf75f7013626c34ab401e9f6c2d9b40"}}'
+source_type: code

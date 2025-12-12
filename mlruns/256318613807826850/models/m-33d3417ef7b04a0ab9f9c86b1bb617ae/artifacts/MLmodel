@@ -1,0 +1,32 @@
+artifact_path: /home/mohamed/spam_detection/nlp_project/mlruns/256318613807826850/models/m-33d3417ef7b04a0ab9f9c86b1bb617ae/artifacts
+flavors:
+  python_function:
+    env:
+      conda: conda.yaml
+      virtualenv: python_env.yaml
+    loader_module: mlflow.sklearn
+    model_path: model.pkl
+    predict_fn: predict
+    python_version: 3.11.13
+  sklearn:
+    code: null
+    pickled_model: model.pkl
+    serialization_format: cloudpickle
+    sklearn_version: 1.7.2
+is_signature_from_type_hint: false
+mlflow_version: 3.7.0
+model_id: m-33d3417ef7b04a0ab9f9c86b1bb617ae
+model_size_bytes: 340811
+model_uuid: m-33d3417ef7b04a0ab9f9c86b1bb617ae
+prompts: null
+run_id: 79da0edf103e48c7a129c06894e95d81
+saved_input_example_info:
+  artifact_path: input_example.json
+  serving_input_path: serving_input_example.json
+  type: ndarray
+signature:
+  inputs: '[{"type": "tensor", "tensor-spec": {"dtype": "int64", "shape": [-1, 5000]}}]'
+  outputs: '[{"type": "tensor", "tensor-spec": {"dtype": "int64", "shape": [-1]}}]'
+  params: null
+type_hint_from_example: false
+utc_time_created: '2025-12-12 22:13:27.905058'

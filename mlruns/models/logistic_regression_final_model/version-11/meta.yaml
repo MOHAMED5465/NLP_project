@@ -1,0 +1,15 @@
+creation_timestamp: 1765580205989
+current_stage: None
+deployment_job_state: null
+description: null
+last_updated_timestamp: 1765580205989
+model_id: m-01bd89e0d8e14b77a0faf5ea47412582
+name: logistic_regression_final_model
+run_id: 5746b229b9404e378ebbff43feabe992
+run_link: null
+source: models:/m-01bd89e0d8e14b77a0faf5ea47412582
+status: READY
+status_message: null
+storage_location: /home/mohamed/spam_detection/nlp_project/mlruns/256318613807826850/models/m-01bd89e0d8e14b77a0faf5ea47412582/artifacts
+user_id: null
+version: 11
