@@ -1,0 +1,48 @@
+{
+  "execution_metadata": {
+    "timestamp": "2025-12-12T22:25:13.092152",
+    "execution_time_seconds": 4.77,
+    "runner_version": "Enhanced Test Runner v2.0",
+    "environment": {
+      "python_version": "3.11.13 (main, Sep 18 2025, 19:46:39) [Clang 20.1.4 ]",
+      "platform": "Linux-6.8.0-87-generic-x86_64-with-glibc2.39",
+      "working_directory": "/home/saad/Desktop/nlp_project"
+    }
+  },
+  "test_summary": {
+    "total_tests": 4,
+    "passed_tests": 4,
+    "failed_tests": 0,
+    "success_rate": 100.0,
+    "test_modules": [
+      "feature_engineer",
+      "evaluator",
+      "model_trainer",
+      "data_processor"
+    ]
+  },
+  "detailed_results": {
+    "feature_engineer": true,
+    "evaluator": true,
+    "model_trainer": true,
+    "data_processor": true
+  },
+  "module_breakdown": {
+    "feature_engineer": {
+      "passed": true,
+      "status": "PASS"
+    },
+    "evaluator": {
+      "passed": true,
+      "status": "PASS"
+    },
+    "model_trainer": {
+      "passed": true,
+      "status": "PASS"
+    },
+    "data_processor": {
+      "passed": true,
+      "status": "PASS"
+    }
+  }
+}

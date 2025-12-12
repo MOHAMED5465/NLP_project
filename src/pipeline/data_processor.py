@@ -161,53 +161,43 @@ class DataProcessor:
     def balance(self, training_messages, training_labels):
         """
         Balance training data by oversampling the minority class.
-        
-        Addresses class imbalance by randomly sampling additional instances
-        from the underrepresented class until both classes have equal frequency.
-        This prevents model bias toward the majority class.
-        
-        Parameters
-        ----------
-        training_messages : pandas.Series
-            Training text messages
-        training_labels : pandas.Series  
-            Corresponding class labels (0 for ham, 1 for spam)
-            
-        Returns
-        -------
-        tuple
-            Tuple containing (balanced_messages, balanced_labels) with equal
-            class representation
-            
-        Notes
-        -----
-        Uses random sampling with replacement to increase minority class size.
-        Preserves original data distribution while achieving balance.
         """
+        import pandas as pd
+        from sklearn.utils import resample
+
         print("Label counts before balancing:")
         print(training_labels.value_counts())
+
+        # Créer un DataFrame temporaire avec message et label
+        training_data = pd.DataFrame({
+            "message": training_messages,
+            "label": training_labels
+        })
+
+        # Comptage des labels
+        counts = training_data['label'].value_counts()
+        max_count = counts.max()
         
-        counts = training_labels.value_counts()
-        if counts[1] > counts[0]:
-            label_to_oversample = 0
-            diff = counts[1] - counts[0]
-        else:
-            label_to_oversample = 1
-            diff = counts[0] - counts[1]
-        
-        training_data = pd.concat([training_messages, training_labels], axis=1)
-        draw_from = training_data[training_data["label"] == label_to_oversample]
-        
-        for i in range(diff):
-            sample = draw_from.sample(random_state=RANDOM_STATE)
-            training_data = pd.concat([training_data, sample])
-        
-        training_messages = training_data["message"]
-        training_labels = training_data["label"]
-        
+        balanced_list = []
+        for label, count in counts.items():
+            if count < max_count:
+                subset = training_data[training_data['label'] == label]
+                subset_upsampled = resample(
+                    subset,
+                    replace=True,
+                    n_samples=max_count - count,
+                    random_state=42
+                )
+                balanced_list.append(subset_upsampled)
+
+        if balanced_list:
+            training_data = pd.concat([training_data] + balanced_list, ignore_index=True)
+
         print("Label counts after balancing:")
-        print(training_labels.value_counts())
-        return training_messages, training_labels
+        print(training_data['label'].value_counts())
+
+        return training_data['message'], training_data['label']
+
     def preprocess_data(self, training_messages, testing_messages, training_labels, testing_labels):
         """
         Complete preprocessing pipeline for air spam detection dataset, 

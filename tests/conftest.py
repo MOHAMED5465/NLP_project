@@ -8,12 +8,27 @@ to ensure consistency and reduce code duplication.
 import pandas as pd
 import numpy as np
 import pytest
+import re
 from sklearn.feature_extraction.text import CountVectorizer
 
 # Constants mimicking the notebook configuration
 TOKEN_REGEX = "([A-Za-z0-9][A-Za-z0-9]+)"
 NB_FEATURES = 10  # Reduced for testing purposes
 
+def _mock_preprocess(message):
+    """
+    Helper function to mimic FeatureEngineer.preprocess_text 
+    without importing the whole pipeline.
+    """
+    if not isinstance(message, str):
+        return str(message)
+    
+    message = message.lower()
+    # Simplified replacements for testing
+    message = re.sub(r'\d+', ' tagnumber ', message)
+    message = re.sub(r'https?://\S+', ' tagurl ', message)
+    message = re.sub(r'\$', ' tagmoney ', message)
+    return message
 
 @pytest.fixture
 def base_sample_data():
@@ -55,8 +70,10 @@ def sample_train_test_split(base_sample_data):
     df = base_sample_data.drop_duplicates()
     
     # Simple manual split for reproducibility in tests
-    train_df = df.iloc[:8]
-    test_df = df.iloc[8:]
+    # Ensure we have enough data for both train and test
+    split_idx = int(len(df) * 0.8)
+    train_df = df.iloc[:split_idx]
+    test_df = df.iloc[split_idx:]
     
     X_train = train_df['message']
     y_train = train_df['label']
@@ -70,12 +87,14 @@ def sample_train_test_split(base_sample_data):
 def sample_vectorizer():
     """
     Create a CountVectorizer instance configured as in the notebook.
+    Includes the preprocessor to generate tags like 'tagnumber'.
     """
     return CountVectorizer(
         token_pattern=TOKEN_REGEX,
         max_features=NB_FEATURES,
         lowercase=True,
-        stop_words="english"
+        stop_words="english",
+        preprocessor=_mock_preprocess  # Use the helper defined above
     )
 
 
