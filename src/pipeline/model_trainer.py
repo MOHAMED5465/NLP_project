@@ -1,34 +1,27 @@
 """
-Model training module for Air Quality ML Pipeline.
+Model training module for Spam detection ML Pipeline.
 
 This module handles model training, comparison and evaluation.
-Students need to complete the TODO sections.
 """
 
 import pandas as pd
 import numpy as np
-import joblib
-from sklearn.linear_model import LinearRegression, Ridge, Lasso
-from sklearn.metrics import r2_score
-from xgboost import XGBRegressor
-from lightgbm import LGBMRegressor
-from catboost import CatBoostRegressor
+from sklearn.linear_model import LogisticRegression
+
 import mlflow
 # TODO Import additional models (Workshop 3)
 
 # TODO Import MLflow (Workshop 4)
 
-from utils.config import MODEL_TYPES, RANDOM_STATE, TARGET_COL, CITY_COL
+from utils.config import MODEL_TYPES, RANDOM_STATE, TARGET_COL, MESSAGE_COL
 from .evaluator import Evaluator
 from utils.logger import get_logger
 
-
-
 class ModelTrainer:
     """
-    Model trainer for air quality prediction.
+    Model trainer for spam detection prediction.
     
-    Handles training of different regression models, model comparison,
+    Handles training of different classifaction models, model comparison,
     and model persistence.
     """
     
@@ -56,25 +49,12 @@ class ModelTrainer:
         
         # Create model instance based on model_type
         else:
-            if model_type == 'linear':
-                model = LinearRegression(**params)
-            # TODO Add XGBoost and LightGBM model creation (Workshop 3)
-            elif model_type == 'xgboost':
-                model=XGBRegressor(objective='reg:squarederror',n_jobs=1,**params)
-            elif model_type=='lightgbm':
-                model=LGBMRegressor(objective='regression',verbosity=-1,n_jobs=1,**params)
-            elif model_type == 'catboost':
-                model = CatBoostRegressor(
-                    loss_function='RMSE',
-                    verbose=0,
-                    thread_count=1,          
-                    random_state = RANDOM_STATE,
-                    allow_writing_files=False,
-                    **params
-                )    
+            if model_type == 'logistic_regression':
+                model = LogisticRegression(**params)
+
         return model
     
-    def train_single_model(self, X, y, model_type='linear', **model_params):
+    def train_single_model(self, X, y, model_type='logistic_regression', **model_params):
         """
         Train a single model.
         
@@ -92,12 +72,7 @@ class ModelTrainer:
 
         # TODO Add MLflow parameter logging (Workshop 4)
         if mlflow.active_run():
-            mlflow.log_params({
-                "model_type": model_type,
-                "n_features_train": X.shape[0],
-                "n_samples": X.shape[1],
-                **model_params
-            })
+            pass
         # TODO Train the model
         model = self.create_model(model_type=model_type,**model_params)
         model.fit(X, y)
@@ -105,10 +80,13 @@ class ModelTrainer:
         self.trained_models[model_type] = model
         # TODO Calculate training score
         y_pred = model.predict(X)
-        train_score  = r2_score(y, y_pred)
+        train_score=self.evaluator.calculate_metrics(y,y_pred)
+
         # Logging
         with logger.indent():
-            logger.model_info(f"Training R² score: {train_score:.4f}")
+            logger.model_info(f"Training accuracy score: {train_score['accuracy']:.4f}")
+            logger.model_info(f"Training accuracy score: {train_score['precision']:.4f}")
+            logger.model_info(f"Training recall score: {train_score['recall']:.4f}")
         
         logger.success(f"{model_type.title()} model training completed")
 
