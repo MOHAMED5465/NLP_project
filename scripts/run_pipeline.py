@@ -91,7 +91,7 @@ def run_pipeline(args):
         #  Feature Engineering
         logger.step("Feature Extraction", 2)
         with logger.timer("Feature engineering"):
-            train_features, test_features = engineer.extract_features(training_messages, testing_messages)
+            train_features, test_features = engineer.extract_features(training_messages, testing_messages,args.n_features)
         with logger.indent():
             logger.data_info("Original features: 1 (Raw Text)")
             logger.feature_info(f"Features after engineering: {train_features.shape[1]}")
@@ -191,7 +191,7 @@ def parse_arguments():
     )
     
     parser.add_argument(
-        '--n-features', type=int, default=15,
+        '--n-features', type=int, default=NB_FEATURES,
         help='Number of features to select'
     )
     parser.add_argument(
