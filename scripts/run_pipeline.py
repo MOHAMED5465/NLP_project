@@ -13,20 +13,16 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 import os
-from sklearn.preprocessing import LabelEncoder
 # Add src to path
 sys.path.insert(0, str(Path(__file__).parent.parent / 'src'))
 
-from pipeline import DataProcessor, FeatureEngineer, ModelTrainer
-from pipeline.evaluator import Evaluator
-from utils.config import MODEL_TYPES, TARGET_COL ,DEFAULT_PARAM_GRIDS,CITY_COL
-
+from pipeline import DataProcessor, FeatureEngineer, ModelTrainer, Evaluator
+from utils.config import MODEL_TYPES, TARGET_COL ,MESSAGE_COL, TOKEN_REGEX, NB_FEATURES
 from utils.logger import get_logger, set_log_level, log_level_from_string, LogLevel
 from utils.utils import format_time_elapsed
 from utils.config import MLFLOW_EXPERIMENT_NAME, MLFLOW_TRACKING_URI
-# TODO Import parameter grids for optimization (Workshop 3)
 
-# TODO Import MLflow (Workshop 4)
+# Import MLflow 
 import mlflow
 
 def run_pipeline(args):
@@ -61,12 +57,11 @@ def run_pipeline(args):
         logger.info(f"🚀 MLflow Run démarré : {run_name}")
     try:
         # Pipeline header with configuration
-        logger.header("AIR QUALITY ML PIPELINE")
+        logger.header("SPAM DETECTION ML PIPELINE")
         with logger.indent():
             logger.info(f"Model: {args.model}")
             logger.info(f"Features: {args.n_features}")
-            logger.info(f"Selection method: {args.method}")
-            logger.info(f"Optimization: {'Enabled' if args.optimize else 'Disabled'}")
+            logger.info(f"Splitting method: {args.splitting_method}")
             logger.info(f"MLflow tracking: {'Enabled' if args.mlflow else 'Disabled'}")
         if args.mlflow:
                 logger.info("Final model will be retrained on all data and registered in MLflow")
@@ -79,45 +74,26 @@ def run_pipeline(args):
         # Step 1: Data Loading and Preprocessing
         logger.step("Data Loading and Preprocessing", 1)
         with logger.timer("Data loading and preprocessing"):
-            train_data, test_data = processor.load_and_preprocess(imputation_method=args.imputation_method)
-
+            training_messages, testing_messages, training_labels, testing_labels = processor.load_data(splitting_method = args.splitting_method)
         # TODO Add MLflow dataset logging (Workshop 4)
         if args.mlflow:
             # Log dataset inline (no separate function)
-            dataset = mlflow.data.from_pandas(train_data, name="training_data")
+            dataset = mlflow.data.from_pandas(training_messages, name="training_messages")
             mlflow.log_input(dataset, context="training")
             # Log dataset metrics
             mlflow.log_metrics({
-                "dataset_n_samples_train": len(train_data),
-                "dataset_n_samples_test": len(test_data),
-                "dataset_n_features_raw": train_data.shape[1]
+                "dataset_n_samples_train": len(training_messages),
+                "dataset_n_samples_test": len(testing_messages),
+                "dataset_n_features": training_messages.shape[1]
             })    
 
         # Step 2: Feature Engineering
-        logger.step("Feature Engineering", 2)
+        logger.step("Feature Extraction", 2)
         with logger.timer("Feature engineering"):
-            train_features, test_features = engineer.extract_all_features(train_data, test_data)
-
+            train_features, test_features = engineer.extract_features(training_messages, testing_messages)
         with logger.indent():
-            logger.data_info(f"Original features: {train_data.shape[1]}")
+            logger.data_info(f"Original features: {training_messages.shape[1]}")
             logger.feature_info(f"Features after engineering: {train_features.shape[1]}")
-
-        # Step 3: Feature Selection
-        logger.step("Feature Selection", 3)
-        with logger.timer("Feature selection"):
-            selected_features = engineer.select_best_features(
-                train_features, 
-                method=args.method, 
-                n_features=args.n_features
-            )
-
-        logger.feature_info(f"Selected {len(selected_features)} features")
-
-        # TODO Add MLflow feature selection logging (Workshop 4)
-        if args.mlflow:
-            # Note: engineer.select_best_features() already logs MLflow parameters
-            # We just log additional pipeline-specific info with different parameter names
-            mlflow.log_metric("selected_n_features", len(selected_features))
 
         # Step 4: Cross-Validation Evaluation
         logger.step("Cross-Validation Evaluation", 4)
@@ -126,52 +102,17 @@ def run_pipeline(args):
         evaluator = Evaluator()
 
         # TODO Create model for cross-validation
-        cv_model = trainer.create_model(model_type = args.model)
-        # TODO Prepare data X, y, and groups for cross-validation
-
-        X = train_features[selected_features]
-        y = train_data[TARGET_COL]
-        groups=train_features[CITY_COL]
-        if not args.optimize:
-            with logger.timer("Cross-validation"):
-                # TODO Standard cross-validation using Evaluator
-                cv_results = evaluator.cross_validate_model(cv_model, X, y, groups)
-        # TODO Add hyperparameter optimization logic (Workshop 3)
-        else:
-            # Get parameter grid for the model
-            param_grid=DEFAULT_PARAM_GRIDS.get(args.model, {})
-            # If no grid is defined, use default parameters
-            if not param_grid:
-                 with logger.timer("Cross-validation"):
-                    cv_results = evaluator.cross_validate_model(cv_model, X, y, groups)
-            # If grid is defined, perform optimization
-            else:      
-                # Perform hyperparameter optimization
-                try:
-                    with logger.timer("Hyperparmeter Optimisation"):
-                    # Use optimized model for final evaluation
-                    # Quick evaluation to get full cv_results format
-                        optimisation_results=evaluator.hyperparameter_optimization_cv(cv_model, param_grid, X, y,groups)
-                        cv_model = optimisation_results[0]
-                        cv_results=evaluator.cross_validate_model(cv_model, X, y,groups)
-                    # Add MLflow hyperparameter optimization logging (Workshop 4)
-                        if args.mlflow:
-                            mlflow.log_metrics({
-                                "best_score_rmse": optimisation_results[2]
-                            })
-                            mlflow.log_params(
-                                optimisation_results[1])
-                except Exception as e:
-                    print(f"\n❌ Optimization failed: {e}")
-                    with logger.timer("Cross-validation"):
-                        cv_results = evaluator.cross_validate_model(cv_model, X, y,groups)
-
+        model = trainer.create_model(model_type = args.model)
+        # Training the model
+        model = trainer.train_single_model(train_features, training_labels , args.model_type)
+        # Making predictions
+        y_pred = trainer.predict(model, test_features)
+        # Evaluating the model 
+        metrics  = evaluator.calculate_metrics(testing_labels, y_pred)
         # Extract results for compatibility
-        mean_rmse = cv_results['rmse_mean']
-        std_rmse = cv_results['rmse_std']
-        mean_r2 = cv_results['r2_mean']
-        std_r2 = cv_results['r2_std']
-
+        acc = metrics['accuracy']
+        pred = metrics['precision']
+        rec = metrics['recall']
         # TODO Add MLflow model and results logging (Workshop 4)
         if args.mlflow:
             # Log cross-validation results
@@ -298,12 +239,12 @@ def parse_arguments():
     """Parse command line arguments."""
     
     parser = argparse.ArgumentParser(
-        description="Run Air Quality ML Pipeline",
+        description="Run Spam detection pipeline",
         formatter_class=argparse.ArgumentDefaultsHelpFormatter
     )
     
     parser.add_argument(
-        '--model', type=str, default='linear',
+        '--model', type=str, default='logistic_regression',
         choices=MODEL_TYPES,
         help='Model type to train'
     )
@@ -313,22 +254,7 @@ def parse_arguments():
         help='Number of features to select'
     )
     
-    parser.add_argument(
-        '--method', type=str, default='selectkbest',
-        choices=['selectkbest', 'rfe'],
-        help='Feature selection method'
-    )
     
-    parser.add_argument(
-        '--optimize', action='store_true',
-        help='Enable hyperparameter optimization using GridSearchCV'
-    )
-    
-    parser.add_argument(
-        '--compare', action='store_true',
-        help='Compare multiple models instead of training single model'
-    )
-     
     parser.add_argument(
         '--verbose', action='store_true',
         help='Enable verbose output (deprecated, use --log-level verbose)'
@@ -344,12 +270,6 @@ def parse_arguments():
     parser.add_argument(
         '--mlflow', action='store_true',
         help='Enable mlflow tracking'
-    )
-    # Adding imputation_method argument
-    parser.add_argument(
-        '--imputation_method', type=str, default='fbfill',
-        choices=['fbfill', 'hybrid'],
-        help='Data imputation method'
     )
     parser.add_argument(
         '--splitting_method', type=str, default="train_eval_combined",
