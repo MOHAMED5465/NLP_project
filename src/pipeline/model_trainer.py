@@ -13,7 +13,7 @@ import mlflow
 
 # TODO Import MLflow (Workshop 4)
 
-from utils.config import MODEL_TYPES, RANDOM_STATE, TARGET_COL, MESSAGE_COL
+from utils.config import MODEL_TYPES, RANDOM_STATE, TARGET_COL, MESSAGE_COL, NB_ITERATIONS
 from .evaluator import Evaluator
 from utils.logger import get_logger
 
@@ -33,7 +33,7 @@ class ModelTrainer:
         self.best_model_name = None
     
 
-    def create_model(self, model_type, **params):
+    def create_model(self, model_type, max_iter=NB_ITERATIONS, **params):
         """
         Create a model instance of the specified type.
         
@@ -50,11 +50,10 @@ class ModelTrainer:
         # Create model instance based on model_type
         else:
             if model_type == 'logistic_regression':
-                model = LogisticRegression(**params)
-
+                model = LogisticRegression(max_iter=max_iter, **params)
         return model
     
-    def train_single_model(self, X, y, model_type='logistic_regression', **model_params):
+    def train_single_model(self, X, y, model_type='logistic_regression', max_iter=NB_ITERATIONS, **model_params):
         """
         Train a single model.
         
@@ -74,7 +73,7 @@ class ModelTrainer:
         if mlflow.active_run():
             pass
         # TODO Train the model
-        model = self.create_model(model_type=model_type,**model_params)
+        model = self.create_model(model_type=model_type, max_iter=max_iter, **model_params)
         model.fit(X, y)
         # TODO Store trained model
         self.trained_models[model_type] = model
@@ -85,7 +84,7 @@ class ModelTrainer:
         # Logging
         with logger.indent():
             logger.model_info(f"Training accuracy score: {train_score['accuracy']:.4f}")
-            logger.model_info(f"Training accuracy score: {train_score['precision']:.4f}")
+            logger.model_info(f"Training precision score: {train_score['precision']:.4f}")
             logger.model_info(f"Training recall score: {train_score['recall']:.4f}")
         
         logger.success(f"{model_type.title()} model training completed")

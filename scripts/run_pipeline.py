@@ -20,7 +20,7 @@ from pipeline import DataProcessor, FeatureEngineer, ModelTrainer, Evaluator
 from utils.config import MODEL_TYPES, TARGET_COL ,MESSAGE_COL, TOKEN_REGEX, NB_FEATURES
 from utils.logger import get_logger, set_log_level, log_level_from_string, LogLevel
 from utils.utils import format_time_elapsed
-from utils.config import MLFLOW_EXPERIMENT_NAME, MLFLOW_TRACKING_URI
+from utils.config import MLFLOW_EXPERIMENT_NAME, MLFLOW_TRACKING_URI, NB_ITERATIONS
 
 # Import MLflow 
 import mlflow
@@ -32,7 +32,7 @@ def run_pipeline(args):
     start_time = time.time()
     logger = get_logger()
 
-    # TODO Add MLflow setup and run start (Workshop 4)
+    # TODO Add MLflow setup and run start 
     if args.mlflow:
         # Configuration MLflow simple
         mlflow.set_tracking_uri(MLFLOW_TRACKING_URI)
@@ -93,13 +93,10 @@ def run_pipeline(args):
         with logger.timer("Feature engineering"):
             train_features, test_features = engineer.extract_features(training_messages, testing_messages)
         with logger.indent():
-            logger.data_info(f"Original features: {training_messages.shape[1]}")
+            logger.data_info("Original features: 1 (Raw Text)")
             logger.feature_info(f"Features after engineering: {train_features.shape[1]}")
 
-        # Create model for cross-validation
-        model = trainer.create_model(model_type = args.model)
-        # Training the model
-        model = trainer.train_single_model(train_features, training_labels , args.model_type)
+        model = trainer.train_single_model(train_features, training_labels, max_iter=args.n_iterations , model_type = args.model)
         # Making predictions
         y_pred = trainer.predict(model, test_features)
         # Evaluating the model 
@@ -156,22 +153,22 @@ def run_pipeline(args):
             'Accuracy': f"{metrics.get('accuracy', 'N/A'):.3f}",
             'Precision': f"{metrics.get('precision', 'N/A'):.3f}",
             'Recall': f"{metrics.get('recall', 'N/A'):.3f}",
-            'Number of Features': len(train_features),
+            'Number of features': train_features.shape[1],
             'Splitting Method': args.splitting_method,
             'Execution Time': execution_time
         }
         logger.results_summary(summary)
-        # TODO Add MLflow final results logging 
+        # Add MLflow final results logging 
         if args.mlflow:
             mlflow.log_params(summary)
         logger.pipeline_complete(end_time - start_time)
         return {
             'results': results,
             'summary': summary,
-            'Number_selected_features': len(train_features),
+            'Number_features': train_features.shape[1],
             'execution_time': execution_time
         }
-    # TODO End MLflow run 
+    # End MLflow run 
     except Exception as e:
         raise e
     finally:
@@ -197,8 +194,10 @@ def parse_arguments():
         '--n-features', type=int, default=15,
         help='Number of features to select'
     )
-    
-    
+    parser.add_argument(
+        '--n-iterations', type=int, default=NB_ITERATIONS,
+        help='Number of iterations'
+    )
     parser.add_argument(
         '--verbose', action='store_true',
         help='Enable verbose output (deprecated, use --log-level verbose)'
@@ -220,6 +219,7 @@ def parse_arguments():
         choices=["train_eval_combined", "train_sms_eval_email", "train_eval_email", "train_eval_sms"],
         help='Splitting method'
     )
+
     return parser.parse_args()
 
 def main():

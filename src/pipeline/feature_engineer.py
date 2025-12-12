@@ -63,7 +63,7 @@ class FeatureEngineer:
         
         return message
 
-    def extract_features(self, training_messages, testing_messages):
+    def extract_features(self, training_messages, testing_messages, n_features = NB_FEATURES):
         """
         Main pipeline for feature engineering (Vectorization).
         
@@ -79,12 +79,12 @@ class FeatureEngineer:
         
         with logger.timer("Feature Extraction Pipeline"):
             
-            # 2. Initialize Vectorizer (Part 4.1)
+            # 2. Initialize Vectorizer 
             logger.substep("Initializing CountVectorizer")
             
             self.vectorizer = CountVectorizer(
                 token_pattern=TOKEN_REGEX,
-                max_features=NB_FEATURES,
+                max_features=n_features,
                 lowercase=True,
                 preprocessor=self.preprocess_text, # Includes the cleaning logic
                 stop_words="english"
@@ -94,13 +94,13 @@ class FeatureEngineer:
             if mlflow.active_run():
                 mlflow.log_params({
                     "vectorizer": "CountVectorizer",
-                    "max_features": NB_FEATURES,
+                    "max_features": n_features,
                     "token_pattern": TOKEN_REGEX,
                     "stop_words": "english"
                 })
 
-            # 3. Fit and Transform (Part 4.2)
-            logger.substep(f"Vectorizing text (Max Features: {NB_FEATURES})...")
+            # Fit and Transform 
+            logger.substep(f"Vectorizing text (Max Features: {n_features})...")
             
             # Fit & Transform on Train
             X_train = self.vectorizer.fit_transform(training_messages)

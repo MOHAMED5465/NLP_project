@@ -21,7 +21,7 @@ DATA_PATH = PROJECT_ROOT / "data"
 
 # File names
 DATA_EMAIL  = "email_spam.csv"
-DATA_SMS = "sms_email.csv"
+DATA_SMS = "sms_spam.csv"
 
 # Column names
 MESSAGE_COL = "message"
@@ -38,15 +38,11 @@ TOKEN_REGEX = "([A-Za-z0-9][A-Za-z0-9]+)"
 # Number of features
 NB_FEATURES = 5000
 
-# Number of features to select
-N_FEATURES_SELECTKBEST = 15
-N_FEATURES_RFE = 15
-
 # =============================================================================
 # MODEL CONFIGURATION
 # =============================================================================
 # Number of iterations
-NB_ITERATIONS = 5000
+NB_ITERATIONS = 10000
 
 # TODO Add XGBoost and LightGBM support (Workshop 3)
 # Available model types

@@ -27,10 +27,10 @@ class DataProcessor:
         """Initialize the data processor."""
         self.sms_data = None
         self.email_data = None
-        self.sms_messages = self.sms_data[MESSAGE_COL]
-        self.sms_labels = self.sms_data[TARGET_COL]
-        self.email_messages = self.email_data[MESSAGE_COL]
-        self.email_labels = self.email_data[TARGET_COL]
+        self.sms_messages = None
+        self.sms_labels = None
+        self.email_messages = None
+        self.email_labels = None
     def train_eval_email(self):
         """
         Split email dataset into training and testing sets.
@@ -122,7 +122,7 @@ class DataProcessor:
         labels = pd.concat([self.email_labels, self.sms_labels], axis=0, ignore_index=True)
         train_messages, test_messages, train_labels, test_labels = train_test_split(messages, labels, test_size =TRAIN_TEST_SPLIT_SIZE, random_state=RANDOM_STATE)
         return train_messages, test_messages, train_labels, test_labels
-    def load_data(self, splittig_method = "train_eval_combined"):
+    def load_data(self, splitting_method = "train_eval_combined"):
         """
         Load  datasets from CSV files.
 
@@ -133,7 +133,7 @@ class DataProcessor:
         logger.substep("Loading Data")
         
         # Load data using DATA_PATH and file names defined in config
-        self.sms_data = pd.read_csv( DATA_PATH/DATA_SMS)
+        self.sms_data = pd.read_csv( DATA_PATH/DATA_SMS,sep=';')
         self.email_data = pd.read_csv( DATA_PATH/DATA_EMAIL)
         # Dropping duplicates
         self.sms_data.drop_duplicates(inplace=True, ignore_index=True)
@@ -149,13 +149,13 @@ class DataProcessor:
             logger.dataframe_info(self.email_data, "Email data")
         training_messages, testing_messages, training_labels, testing_labels = None, None, None, None
         logger.success("Data loading completed")
-        if splittig_method=="train_eval_combined":
+        if splitting_method=="train_eval_combined":
             training_messages, testing_messages, training_labels, testing_labels = self.train_eval_combined()
-        elif splittig_method=="train_sms_eval_email":
+        elif splitting_method=="train_sms_eval_email":
             training_messages, testing_messages, training_labels, testing_labels = self.train_sms_eval_email()
-        elif splittig_method== "train_eval_email":
+        elif splitting_method== "train_eval_email":
             training_messages, testing_messages, training_labels, testing_labels = self.train_eval_email()
-        elif splittig_method== "train_eval_sms":
+        elif splitting_method== "train_eval_sms":
             training_messages, testing_messages, training_labels, testing_labels = self.train_eval_sms()
         return training_messages, testing_messages, training_labels, testing_labels
     def balance(self, training_messages, training_labels):
