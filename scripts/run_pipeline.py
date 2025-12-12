@@ -24,7 +24,7 @@ from utils.config import MLFLOW_EXPERIMENT_NAME, MLFLOW_TRACKING_URI
 
 # Import MLflow 
 import mlflow
-
+from mlflow.models.signature import  infer_signature
 def run_pipeline(args):
     """
     Run the complete air quality prediction pipeline with inline MLflow integration.
@@ -38,19 +38,19 @@ def run_pipeline(args):
         mlflow.set_tracking_uri(MLFLOW_TRACKING_URI)
         mlflow.set_experiment(MLFLOW_EXPERIMENT_NAME)
         # Create descriptive run name
-        run_name = f"{args.model}_{'optimized' if args.optimize else 'base'}"
+        run_name = f"{args.model}"
         # Starting the run
         mlflow.start_run(run_name = run_name)
         # Set tags for Dataset and Model columns in MLflow UI
         mlflow.set_tags({
             # Dataset tags (for Dataset column)
-            "dataset.source": "airquality_dataset_train_test",
+            "dataset.source": "spam_detection_dataset_sms_email",
             "dataset.version": "1.0",
             # Model tags (for Model column)
             "model.type": args.model,
             "model.library": "scikit-learn",
             # Pipeline tags
-            "pipeline.stage": "production" if args.optimize else "development"
+            "pipeline.stage": "production"
         })
         # Log pipeline configuration parameters
         mlflow.log_params(vars(args))
@@ -70,8 +70,9 @@ def run_pipeline(args):
         processor = DataProcessor()
         engineer = FeatureEngineer()
         trainer = ModelTrainer()
+        evaluator = Evaluator()
 
-        # Step 1: Data Loading and Preprocessing
+        # Data Loading and Preprocessing
         logger.step("Data Loading and Preprocessing", 1)
         with logger.timer("Data loading and preprocessing"):
             training_messages, testing_messages, training_labels, testing_labels = processor.load_data(splitting_method = args.splitting_method)
@@ -87,7 +88,7 @@ def run_pipeline(args):
                 "dataset_n_features": training_messages.shape[1]
             })    
 
-        # Step 2: Feature Engineering
+        #  Feature Engineering
         logger.step("Feature Extraction", 2)
         with logger.timer("Feature engineering"):
             train_features, test_features = engineer.extract_features(training_messages, testing_messages)
@@ -95,13 +96,7 @@ def run_pipeline(args):
             logger.data_info(f"Original features: {training_messages.shape[1]}")
             logger.feature_info(f"Features after engineering: {train_features.shape[1]}")
 
-        # Step 4: Cross-Validation Evaluation
-        logger.step("Cross-Validation Evaluation", 4)
-
-        # Initialize evaluator
-        evaluator = Evaluator()
-
-        # TODO Create model for cross-validation
+        # Create model for cross-validation
         model = trainer.create_model(model_type = args.model)
         # Training the model
         model = trainer.train_single_model(train_features, training_labels , args.model_type)
@@ -111,127 +106,76 @@ def run_pipeline(args):
         metrics  = evaluator.calculate_metrics(testing_labels, y_pred)
         # Extract results for compatibility
         acc = metrics['accuracy']
-        pred = metrics['precision']
+        prec = metrics['precision']
         rec = metrics['recall']
-        # TODO Add MLflow model and results logging (Workshop 4)
+        # Add MLflow model and results logging
         if args.mlflow:
             # Log cross-validation results
             mlflow.log_metrics({
-                "final_cv_rmse_mean": mean_rmse,
-                "final_cv_rmse_std": std_rmse,
-                "final_cv_r2_mean": mean_r2,
-                "final_cv_r2_std": std_r2
+                "accuracy": acc,
+                "precision": prec,
+                "recall": rec,
             })
-            # Log the trained model (for Model column)
-            if not args.optimize:
-                    input_sample = X.head(5).copy()
-                    # Step 1: Prepare clean data for MLflow (avoid warnings)
-                    # Remove rows with missing values and convert to float64
-                    input_sample = input_sample.dropna()
-                    try:
-                        input_sample = input_sample.astype(float)
-                    except ValueError:
-                        pass    
-                    # Step 2: Create MLflow model signature using clean data
-                    # The signature describes input/output format for the model
-                    from mlflow.models.signature import  infer_signature
-                    prediction_sample = cv_model.predict(input_sample)
-                    signature = infer_signature(input_sample, prediction_sample)
-                    # Step 3: Create descriptive model name (appears in Model column)
-                    cv_model_name = f"{args.model}_base_cv_trained_fold_4"
-                    # Step 4: Prepare input example for MLflow documentation
-                    # This shows users what kind of data the model expects
-                    # Log model to MLflow
-                    # Register model in MLflow Model Registry
-                    mlflow.sklearn.log_model(
-                        sk_model=cv_model,
-                        artifact_path="intermediate_models_fold_4",
-                        signature=signature,
-                        input_example=input_sample,  
-                        registered_model_name=cv_model_name
-                    )
-                            
-                
-
-        # TODO Step 5: Save Model (Workshop 4)
+        # Save Model
         if args.mlflow:    
-            logger.step("Saving the final model", 5)
-            # Case 1:  when the cv_model is the optimized model, it is already trained on all the training data
-            if args.optimize:
-                logger.info("✅ Optimized model detected: using best_estimator_ directly.")
-            else :
-                logger.info("🔄 Non-optimized model: Retraining on full Training Set...")
-                # Retrain final model on all training data (best practice)
-                cv_model.fit(X,y)
-                logger.info("✅ Retraining completed.")
         # Log the final model to MLflow
             # Prepare clean data for MLflow model signature
-            input_sample = X.head(5).copy().dropna()
+            input_sample = train_features.head(5).copy().dropna()
             try:
                 input_sample = input_sample.astype(float)
             except ValueError:
                 pass
             # Create the signature
-            from mlflow.models.signature import infer_signature
-            predicted_sample = cv_model.predict(input_sample)
+            predicted_sample = model.predict(input_sample)
             signature = infer_signature(input_sample, predicted_sample)
             # Create model name for MLflow
-            model_name = f"{args.model}_{'optimized' if args.optimize else 'base'}_final_model"
+            model_name = f"{args.model}_final_model"
             # Log final model to MLflow
             # Register model in MLflow Model Registry
             mlflow.sklearn.log_model(
-                sk_model = cv_model,
+                sk_model = model,
                 artifact_path="final_models",
                 signature = signature,
                 input_example=input_sample,
                 registered_model_name=model_name
             )
-                
             
         # Prepare results for summary
         model_name = args.model
-        cv_results_dict = {
-            'rmse_mean': mean_rmse,
-            'rmse_std': std_rmse,
-            'r2_mean': mean_r2,
-            'r2_std': std_r2
-        }
-
         results = {
             'model_type': args.model,
-            'cv_results': cv_results_dict,
-            'selected_features': selected_features
+            'results': metrics,
+            'number of selected features': args.n_features
         }
-
-        # Step 6: Results Summary
-        logger.step("Results Summary", 6)
+        # Results Summary
+        logger.step("Results Summary", 3)
         end_time = time.time()
         execution_time = format_time_elapsed(start_time, end_time)
         summary = {
             'Model': model_name,
-            'RMSE': f"{cv_results_dict.get('rmse_mean', 'N/A'):.3f}",
-            'R²': f"{cv_results_dict.get('r2_mean', 'N/A'):.3f}",
-            'Features': len(selected_features),
-            'Selection Method': args.method,
-            'Optimized': args.optimize,
+            'Accuracy': f"{metrics.get('accuracy', 'N/A'):.3f}",
+            'Precision': f"{metrics.get('precision', 'N/A'):.3f}",
+            'Recall': f"{metrics.get('recall', 'N/A'):.3f}",
+            'Number of Features': len(train_features),
+            'Splitting Method': args.splitting_method,
             'Execution Time': execution_time
         }
         logger.results_summary(summary)
-        # TODO Add MLflow final results logging (Workshop 4)
+        # TODO Add MLflow final results logging 
         if args.mlflow:
             mlflow.log_params(summary)
         logger.pipeline_complete(end_time - start_time)
         return {
             'results': results,
             'summary': summary,
-            'selected_features': selected_features,
+            'Number_selected_features': len(train_features),
             'execution_time': execution_time
         }
-    # TODO End MLflow run (Workshop 4)
+    # TODO End MLflow run 
     except Exception as e:
         raise e
     finally:
-        # TODO End MLflow run (Workshop 4)
+        # TODO End MLflow run 
         if args.mlflow:
             mlflow.end_run()
 
@@ -266,7 +210,7 @@ def parse_arguments():
         help='Logging level: silent (no output), normal (main steps), verbose (all details)'
     )
 
-    # TODO Add MLflow tracking argument --mlflow (Workshop 4)
+    # Add MLflow tracking argument --mlflow
     parser.add_argument(
         '--mlflow', action='store_true',
         help='Enable mlflow tracking'
