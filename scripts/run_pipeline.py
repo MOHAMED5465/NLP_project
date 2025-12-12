@@ -79,7 +79,7 @@ def run_pipeline(args):
         # TODO Add MLflow dataset logging (Workshop 4)
         if args.mlflow:
             # Log dataset inline (no separate function)
-            dataset = mlflow.data.from_pandas(training_messages, name="training_messages")
+            dataset = mlflow.data.from_pandas(pd.DataFrame(training_messages), name="training_messages")
             mlflow.log_input(dataset, context="training")
             # Log splitting method
             mlflow.log_params({
@@ -89,7 +89,7 @@ def run_pipeline(args):
             mlflow.log_metrics({
                 "dataset_n_samples_train": len(training_messages),
                 "dataset_n_samples_test": len(testing_messages),
-                "dataset_n_features": training_messages.shape[1]
+                "dataset_n_features": 1
             })    
 
         #  Feature Engineering
@@ -121,28 +121,25 @@ def run_pipeline(args):
             })
         # Save Model
         if args.mlflow:    
-        # Log the final model to MLflow
-            # Prepare clean data for MLflow model signature
-            input_sample = train_features.head(5).copy().dropna()
-            try:
-                input_sample = input_sample.astype(float)
-            except ValueError:
-                pass
+            # Log the final model to MLflow
+            # CORRECTION : On convertit les 5 premières lignes de la matrice sparse en array dense
+            input_sample = train_features[:5].toarray() 
+            
             # Create the signature
             predicted_sample = model.predict(input_sample)
             signature = infer_signature(input_sample, predicted_sample)
+            
             # Create model name for MLflow
             model_name = f"{args.model}_final_model"
+            
             # Log final model to MLflow
-            # Register model in MLflow Model Registry
             mlflow.sklearn.log_model(
-                sk_model = model,
+                sk_model=model,
                 artifact_path="final_models",
-                signature = signature,
+                signature=signature,
                 input_example=input_sample,
                 registered_model_name=model_name
             )
-            
         # Prepare results for summary
         model_name = args.model
         results = {
