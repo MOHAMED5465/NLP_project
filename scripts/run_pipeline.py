@@ -81,6 +81,10 @@ def run_pipeline(args):
             # Log dataset inline (no separate function)
             dataset = mlflow.data.from_pandas(training_messages, name="training_messages")
             mlflow.log_input(dataset, context="training")
+            # Log splitting method
+            mlflow.log_params({
+                "splitting_method": args.splitting_method
+            })
             # Log dataset metrics
             mlflow.log_metrics({
                 "dataset_n_samples_train": len(training_messages),
@@ -105,6 +109,7 @@ def run_pipeline(args):
         acc = metrics['accuracy']
         prec = metrics['precision']
         rec = metrics['recall']
+        f1 = metrics['f1']
         # Add MLflow model and results logging
         if args.mlflow:
             # Log cross-validation results
@@ -112,6 +117,7 @@ def run_pipeline(args):
                 "accuracy": acc,
                 "precision": prec,
                 "recall": rec,
+                "f1": f1
             })
         # Save Model
         if args.mlflow:    
@@ -153,6 +159,7 @@ def run_pipeline(args):
             'Accuracy': f"{metrics.get('accuracy', 'N/A'):.3f}",
             'Precision': f"{metrics.get('precision', 'N/A'):.3f}",
             'Recall': f"{metrics.get('recall', 'N/A'):.3f}",
+            'f1 score': f"{metrics.get('f1', 'N/A'):.3f}",
             'Number of features': train_features.shape[1],
             'Splitting Method': args.splitting_method,
             'Execution Time': execution_time

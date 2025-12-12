@@ -58,7 +58,13 @@ class Evaluator:
             return 0.0
 
         return TP / (TP + FN)
-
+    def _custom_f1(self, truth, pred, pos_label=1):
+        """
+        returns the f1 score"""
+        precision = self._custom_precision(truth, pred, pos_label=1)
+        recall = self._custom_recall(truth, pred, pos_label=1)
+        f1 = 2*(precision*recall)/(precision+recall)
+        return f1
     # --------------------------
     #     METRICS WRAPPER
     # --------------------------
@@ -70,9 +76,10 @@ class Evaluator:
         acc = self._custom_accuracy(y_true, y_pred)
         prec = self._custom_precision(y_true, y_pred, pos_label=1)
         rec = self._custom_recall(y_true, y_pred, pos_label=1)
-        
+        f1 = self._custom_f1(y_true, y_pred, pos_label=1)
         return {
             'accuracy': acc,
             'precision': prec,
-            'recall': rec
+            'recall': rec,
+            'f1': f1
         }
