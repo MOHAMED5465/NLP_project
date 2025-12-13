@@ -143,7 +143,7 @@ This strategy trains and evaluates the model on a merged dataset containing both
 **Results**
 - Accuracy: 0.971  
 - Precision: 0.965  
-- Recall: 0.910  
+- Recall: 0.911
 - F1-score: 0.937  
 
 **Analysis**
@@ -159,18 +159,17 @@ The model achieves strong overall performance with high precision and accuracy. 
 
 **Configuration**
 - Model: Logistic Regression  
-- Number of features: 2500  
+- Number of features: 2500 
 - Iterations: 10000  
 
 **Results**
-- Accuracy: 0.972  
-- Precision: 0.965  
-- Recall: 0.916  
-- F1-score: 0.940  
+- Accuracy: 0.967
+- Precision: 0.955  
+- Recall: 0.903
+- F1-score: 0.928
 
 **Analysis**
-
-Reducing the number of features slightly improves recall and F1-score while keeping precision unchanged. This suggests that a smaller vocabulary helps the model focus on more relevant tokens and reduces noise. The performance gain, although modest, comes with lower computational cost.
+Reducing the number of features leads to a deterioration across all evaluation metrics. This indicates that a vocabulary size of 2500 is insufficient and prevents the model from generalizing effectively. 
 
 ![](images/I-2-1.jpeg)
 ![](images/I-2-2.jpeg)
@@ -189,10 +188,10 @@ This strategy evaluates performance when the model is trained and tested only on
 - Iterations: 10000  
 
 **Results**
-- Accuracy: 0.980  
-- Precision: 0.977  
-- Recall: 0.885  
-- F1-score: 0.929  
+- Accuracy: 0.981 
+- Precision: 0.978
+- Recall: 0.886  
+- F1-score: 0.93 
 
 **Analysis**
 
@@ -211,10 +210,10 @@ The model performs very well on SMS data, with extremely high precision. This sh
 - Iterations: 10000  
 
 **Results**
-- Accuracy: 0.980  
-- Precision: 0.977  
-- Recall: 0.885  
-- F1-score: 0.929  
+- Accuracy: 0.981
+- Precision: 0.978 
+- Recall: 0.886  
+- F1-score: 0.930
 
 **Analysis**
 
@@ -236,10 +235,10 @@ This strategy focuses exclusively on email messages.
 - Iterations: 10000  
 
 **Results**
-- Accuracy: 0.976  
-- Precision: 0.961  
-- Recall: 0.958  
-- F1-score: 0.960  
+- Accuracy: 0.977  
+- Precision: 0.960 
+- Recall: 0.960
+- F1-score: 0.959
 
 **Analysis**
 
@@ -258,10 +257,10 @@ The model shows balanced and strong performance across all metrics. High recall 
 - Iterations: 10000  
 
 **Results**
-- Accuracy: 0.977  
-- Precision: 0.961  
-- Recall: 0.961  
-- F1-score: 0.961  
+- Accuracy: 0.978 
+- Precision: 0.962
+- Recall: 0.962
+- F1-score: 0.962  
 
 **Analysis**
 
@@ -286,7 +285,7 @@ This experiment evaluates generalization by training on SMS data and testing on 
 **Results**
 - Accuracy: 0.417  
 - Precision: 0.328  
-- Recall: 0.928  
+- Recall: 0.929  
 - F1-score: 0.485  
 
 **Analysis**
@@ -306,8 +305,8 @@ The model detects most spam emails (very high recall) but produces many false po
 - Iterations: 10000  
 
 **Results**
-- Accuracy: 0.417  
-- Precision: 0.327  
+- Accuracy: 0.415
+- Precision: 0.328 
 - Recall: 0.928  
 - F1-score: 0.484  
 
@@ -324,7 +323,8 @@ Increasing the feature size does not improve cross-domain performance. The issue
 
 This experiment studies how tokenization affects performance using the combined dataset and default parameters.
 
-### V.1 Baseline Token Pattern
+### V.1 First Token Pattern :
+([A-Za-z0-9][A-Za-z0-9]+) : Finds words made of letters and numbers that have at least two characters.
 
 **Results**
 - Accuracy: 0.971  
@@ -336,7 +336,9 @@ This experiment studies how tokenization affects performance using the combined 
 ![](images/V-1-1.jpeg)
 
 
-### V.2 Modified Token Pattern
+### V.2 Second Token Pattern:
+([a-zA-Z0-9]+|[^\w\s]+): Splits text into tokens by capturing normal words (letters or numbers) and also grouping symbols (like !!, ??, ...) as their own tokens.
+
 
 **Results**
 - Accuracy: 0.974  
@@ -366,7 +368,7 @@ Changing the tokenization pattern slightly improves all metrics, especially prec
 
 - Deploy **separate models for email and SMS** rather than a single cross-domain model.
 - Prefer **5000 features** for most use cases to balance performance and efficiency.
-- Use the **improved tokenization pattern** as the default configuration.
+- Use the **second tokenization pattern** as the default configuration.
 - Rely on **MLflow tracking** to monitor future experiments and support continuous improvement.
 - For business-critical applications, prioritize **precision** to minimize the risk of blocking legitimate messages.
 
