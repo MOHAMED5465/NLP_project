@@ -13,7 +13,6 @@ The goal of this project is to build a reliable machine learning pipeline that:
 
 - Accurately classifies messages as spam or non-spam  
 - Prioritizes high precision, since legitimate and important messages should not be incorrectly classified as spam  
-- Supports scalable experimentation and model tracking using MLflow, with multiple model versions  
 
 ## Overview
 
@@ -442,4 +441,12 @@ spam_detection/
 │   ├── test_feature_engineer.py
 │   ├── test_model_trainer.py
 │   └── test_evaluator.py
-└── README.md             
+└── README.md            
+```  
+## Authors
+
+- **Brahim ONASSER** 
+- **Mohamed RHARRASSI** 
+- **Saad AGOUMI**
+- **Mohamed Ali BOULLOUZ**
+- **Hanan ALI**
